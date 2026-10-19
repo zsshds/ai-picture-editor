@@ -5,7 +5,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from app.agent import graph
-from app.agent.llm import planner
+from app.agent.llm import planner, reset_planner_cache
 from app.config import get_settings
 from app.tasks.tools import run_tool
 from tests.canvas import apply, error_of, layers, scene, select, settle
@@ -206,12 +206,12 @@ async def test_missing_api_key_fails_the_turn(signed_in: httpx.AsyncClient, monk
     """模型不可用时必须明确失败，不能伪造成功结果。"""
     settings = get_settings()
     monkeypatch.setattr(settings, "dashscope_api_key", "")
-    planner.cache_clear()
+    reset_planner_cache()
     session_id = (await open_session(signed_in))["id"]
 
     turn = await send(signed_in, session_id, "换个背景")
 
-    planner.cache_clear()
+    reset_planner_cache()
     assert turn["status"] == "failed"
     assert "DASHSCOPE_API_KEY" in turn["error"]
 

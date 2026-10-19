@@ -1,15 +1,17 @@
 import logging
 import uuid
+from contextlib import ExitStack
 
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.layers import LayerDocument
-from app.models import Asset, ToolRun
+from app.models import Asset, Organization, OrgSetting, ToolRun, User
 from app.models.tool_run import RunStatus
-from app.providers import ProviderError
+from app.providers import ProviderError, bind_org_config, reset_org_config
 from app.queue import enqueue
-from app.services import assets, runs, sessions
+from app.services import assets, org_settings, runs, sessions
 from app.tools import UnknownTool, spec_of
 from app.tools.context import ToolError
 
@@ -52,11 +54,18 @@ async def submit(
 
 
 async def execute(session: AsyncSession, run: ToolRun) -> None:
-    """统一的执行外壳：状态流转与失败兜底集中在此，具体工具只返回结果。"""
+    """统一的执行外壳：状态流转与失败兜底集中在此，具体工具只返回结果。
+
+    执行前按运行发起人所在组织绑定模型接入配置，工具内部照旧拿 provider。
+    """
     try:
         spec = spec_of(run.tool)
         await runs.start(session, run)
-        result = await spec.handler(session, run)
+        with ExitStack() as stack:
+            config = await _org_provider_config(session, run.user_id)
+            if config is not None:
+                stack.callback(reset_org_config, bind_org_config(config))
+            result = await spec.handler(session, run)
         await _record(session, run, result)
     except (ProviderError, UnknownTool, ToolError) as exc:
         await runs.finish(session, run, status=RunStatus.FAILED, error=str(exc))
@@ -70,6 +79,20 @@ async def execute(session: AsyncSession, run: ToolRun) -> None:
     from app.services import agent as agent_service
 
     await agent_service.continue_plan(session, run)
+
+
+async def _org_provider_config(session: AsyncSession, user_id: uuid.UUID):
+    """按运行发起人所在组织解析模型配置；未入组织或无设置时回退全局。"""
+    user = await session.get(User, user_id)
+    if user is None or user.org_id is None:
+        return None
+    org = await session.get(Organization, user.org_id)
+    if org is None:
+        return None
+    row = await session.scalar(select(OrgSetting).where(OrgSetting.org_id == org.id))
+    if row is None:
+        row = await org_settings.get_or_create(session, org)
+    return org_settings.provider_config(row)
 
 
 async def _record(session: AsyncSession, run: ToolRun, result: dict) -> None:

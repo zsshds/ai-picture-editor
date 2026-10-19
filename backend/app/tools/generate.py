@@ -11,5 +11,6 @@ GENERATE_IMAGE = ToolSpec(
     ),
     params=GenerateIn,
     handler=generation.execute,
-    agent_hidden=("seed", "reference_asset_ids"),
+    # 模型与风格由组织设置和创作页决定，规划模型不应指定
+    agent_hidden=("seed", "reference_asset_ids", "model", "style_id"),
 )

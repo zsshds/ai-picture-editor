@@ -15,7 +15,11 @@ export function useCurrentUser() {
     // 未登录是正常状态，不作为错误向上抛
     throwOnError: false,
   })
-  return { user: data ?? null, isLoading: isPending }
+  return {
+    user: data ?? null,
+    isAdmin: data?.role === 'admin',
+    isLoading: isPending,
+  }
 }
 
 export function useAuthActions() {

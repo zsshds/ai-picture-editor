@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import type { Style } from '@/api/styles'
 import { RATIO_LABELS, type GenerateInput, type Ratio } from '@/api/runs'
 
 const RATIOS = Object.keys(RATIO_LABELS) as Ratio[]
@@ -9,16 +10,26 @@ export default function GenerateForm({
   onSubmit,
   pending,
   defaultPrompt = '',
+  styles = [],
+  models = [],
+  defaultModel = '',
 }: {
   onSubmit: (input: GenerateInput) => void
   pending: boolean
   defaultPrompt?: string
+  /** 组织共享的风格预设，管理员维护 */
+  styles?: Style[]
+  /** 组织可用的生图模型，管理员配置 */
+  models?: string[]
+  defaultModel?: string
 }) {
   const [prompt, setPrompt] = useState(defaultPrompt)
   const [ratio, setRatio] = useState<Ratio>('1:1')
   const [count, setCount] = useState(4)
   const [negative, setNegative] = useState('')
   const [advanced, setAdvanced] = useState(false)
+  const [styleId, setStyleId] = useState('')
+  const [model, setModel] = useState(defaultModel)
 
   const canSubmit = prompt.trim().length > 0 && !pending
 
@@ -32,6 +43,8 @@ export default function GenerateForm({
           ratio,
           count,
           negative_prompt: negative.trim() || undefined,
+          model: model || undefined,
+          style_id: styleId || undefined,
         })
       }}
       className="border-line bg-paper shadow-panel rounded-panel border p-2"
@@ -73,13 +86,38 @@ export default function GenerateForm({
           {advanced ? '收起排除项' : '排除项'}
         </button>
 
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="bg-ink hover:bg-dark rounded-control ml-auto px-4 py-2 text-sm font-medium text-white transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
-        >
-          {pending ? '提交中…' : '生成'}
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          {styles.length > 0 && (
+            <Select
+              label="风格"
+              value={styleId}
+              onChange={setStyleId}
+              options={[
+                { value: '', label: '默认风格' },
+                ...styles.map((style) => ({ value: style.id, label: style.name })),
+              ]}
+            />
+          )}
+          {models.length > 0 && (
+            <Select
+              label="模型"
+              value={model}
+              onChange={setModel}
+              options={models.map((item) => ({
+                value: item,
+                label: item === defaultModel ? `${item}（默认）` : item,
+              }))}
+            />
+          )}
+
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className="bg-ink hover:bg-dark rounded-control px-4 py-2 text-sm font-medium text-white transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
+          >
+            {pending ? '提交中…' : '生成'}
+          </button>
+        </div>
       </div>
       <p className="text-faint px-3 pb-2 text-[11px]">
         {pending ? '任务已提交，稍后会跳到候选页' : '回车生成 · Shift+Enter 换行'}
@@ -97,6 +135,36 @@ export default function GenerateForm({
         </div>
       )}
     </form>
+  )
+}
+
+function Select({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: { value: string; label: string }[]
+}) {
+  return (
+    <label className="border-line rounded-control flex items-center gap-1 border px-2 py-1.5">
+      <span className="text-faint text-xs">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={label}
+        className="text-ink max-w-44 cursor-pointer truncate bg-transparent text-xs font-medium outline-none"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

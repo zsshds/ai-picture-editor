@@ -19,5 +19,8 @@ class Credentials(BaseModel):
 class UserOut(BaseModel):
     id: uuid.UUID
     username: str
+    role: str = "member"
+    org_id: uuid.UUID | None = None
+    org_name: str | None = None
 
     model_config = {"from_attributes": True}

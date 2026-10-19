@@ -38,6 +38,7 @@ async def execute(session: AsyncSession, run: ToolRun) -> dict:
         negative_prompt=run.params.get("negative_prompt"),
         seed=run.params.get("seed"),
         references=await _references(session, run),
+        model=run.params.get("model"),
     )
 
     images = await get_image_provider().generate(request, on_progress)

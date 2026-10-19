@@ -7,10 +7,11 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app import agent
 from app.agent import plan as plan_mod
+from app.agent.llm import bind_planner_config, reset_planner_config
 from app.layers import Layer, LayerDocument, LayerKind
-from app.models import AgentRun, EditSession, ToolRun
+from app.models import AgentRun, EditSession, Organization, ToolRun, User
 from app.models.tool_run import RunStatus
-from app.services import assets, runs, selections, tools
+from app.services import assets, org_settings, runs, selections, tools
 from app.tools import spec_of
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,7 @@ async def respond(session: AsyncSession, record: EditSession, goal: str) -> Agen
     revision = record.revision
     reply, steps, error = "", [], None
 
+    token = bind_planner_config(await _planner_config(session, record.user_id))
     try:
         reply, steps = await agent.run(goal, await describe(session, record))
         steps = await _pin_selection(session, record, steps)
@@ -77,6 +79,8 @@ async def respond(session: AsyncSession, record: EditSession, goal: str) -> Agen
         logger.exception("指令规划异常 session_id=%s", record.id)
         await session.rollback()
         error = "规划失败，请重试"
+    finally:
+        reset_planner_config(token)
 
     if error:
         status = RunStatus.FAILED
@@ -104,6 +108,18 @@ async def respond(session: AsyncSession, record: EditSession, goal: str) -> Agen
     if turn.status is RunStatus.RUNNING:
         await _advance(session, turn)
     return turn
+
+
+async def _planner_config(session: AsyncSession, user_id: uuid.UUID) -> tuple[str, str, str]:
+    """编排模型组织内统一：取组织设置，缺省回退全局配置。"""
+    user = await session.get(User, user_id)
+    if user is None or user.org_id is None:
+        return ("", "", "")
+    org = await session.get(Organization, user.org_id)
+    if org is None:
+        return ("", "", "")
+    row = await org_settings.get_or_create(session, org)
+    return org_settings.planner_config(row)
 
 
 async def _pin_selection(

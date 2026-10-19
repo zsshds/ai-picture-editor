@@ -5,6 +5,8 @@ import GenerateForm from '@/components/GenerateForm'
 import ImageDropzone from '@/components/ImageDropzone'
 import { errorMessage } from '@/hooks/useAuth'
 import { useAssetLibrary, useUploadAsset } from '@/hooks/useAssets'
+import { useOrgModels } from '@/hooks/useSettings'
+import { useStyles } from '@/hooks/useStyles'
 import { useGenerate } from '@/hooks/useRun'
 import { useCreateSession } from '@/hooks/useSessions'
 import { readPromptDraft, savePromptDraft } from '@/lib/promptDraft'
@@ -15,6 +17,8 @@ export default function CreatePage() {
   const upload = useUploadAsset()
   const generate = useGenerate()
   const createSession = useCreateSession()
+  const { styles } = useStyles()
+  const { models, defaultModel } = useOrgModels()
 
   const openEditor = (assetId: string) =>
     createSession.mutate(
@@ -29,6 +33,9 @@ export default function CreatePage() {
       <GenerateForm
         defaultPrompt={readPromptDraft()}
         pending={generate.isPending}
+        styles={styles}
+        models={models}
+        defaultModel={defaultModel}
         onSubmit={(input) =>
           generate.mutate(input, {
             onSuccess: (run) => {

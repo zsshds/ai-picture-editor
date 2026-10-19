@@ -18,6 +18,10 @@ class GenerateIn(BaseModel):
     negative_prompt: Annotated[str | None, Field(max_length=MAX_PROMPT)] = None
     seed: Annotated[int | None, Field(ge=0, le=2147483647)] = None
     reference_asset_ids: Annotated[list[uuid.UUID], Field(max_length=MAX_REFERENCES)] = []
+    # 创作页选择的生图模型（组织管理员配置的列表内）；编排工具不可见
+    model: Annotated[str | None, Field(max_length=128)] = None
+    # 风格预设，服务端拼接进提示词
+    style_id: uuid.UUID | None = None
 
     @field_validator("prompt")
     @classmethod

@@ -10,6 +10,17 @@ class ProviderError(Exception):
 
 
 @dataclass(frozen=True)
+class ProviderConfig:
+    """一次模型调用的接入配置，来自组织设置（留空回退全局 .env）。"""
+
+    name: str
+    api_key: str
+    base_url: str
+    generate_model: str
+    edit_model: str
+
+
+@dataclass(frozen=True)
 class GenerateRequest:
     prompt: str
     width: int
@@ -19,6 +30,8 @@ class GenerateRequest:
     seed: int | None = None
     # 参考图以原始字节传入，由各 adapter 决定编码方式
     references: list[bytes] = field(default_factory=list)
+    # 成员在创作页选择的生图模型；空则用组织默认或全局配置
+    model: str | None = None
 
 
 @dataclass(frozen=True)

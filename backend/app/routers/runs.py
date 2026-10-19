@@ -9,7 +9,7 @@ from app.models.tool_run import ToolRun
 from app.schemas.asset import AssetOut
 from app.schemas.run import GenerateIn, RunOut
 from app.services import assets as asset_service
-from app.services import runs, tools
+from app.services import org_settings, orgs, runs, styles, tools
 from app.services.runs import RunNotFound
 from app.tools import GENERATE_IMAGE
 
@@ -32,8 +32,31 @@ async def create_generation(payload: GenerateIn, user: CurrentUser, session: Ses
         if await asset_service.get_for_user(session, user.id, asset_id) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "参考图不存在")
 
-    run = await tools.submit(session, user.id, GENERATE_IMAGE.name, payload.model_dump(mode="json"))
+    params = payload.model_dump(mode="json")
+    if user.org_id is not None:
+        await _apply_org_choices(session, user, payload, params)
+
+    run = await tools.submit(session, user.id, GENERATE_IMAGE.name, params)
     return RunOut.of(run)
+
+
+async def _apply_org_choices(
+    session: AsyncSession, user, payload: GenerateIn, params: dict
+) -> None:
+    """风格拼接与模型校验都以组织为边界，这里统一处理。"""
+    if payload.style_id is not None:
+        try:
+            style = await styles.get_for_org(session, user.org_id, payload.style_id)
+        except styles.StyleNotFound:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "风格不存在或不可用") from None
+        params["prompt"] = f"{payload.prompt}，{style.prompt}"
+
+    if payload.model is not None:
+        org = await orgs.get(session, user.org_id)
+        row = await org_settings.get_or_create(session, org)
+        models = org_settings.image_models_of(row)
+        if models and payload.model not in models:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "该模型不在组织可用列表中")
 
 
 @router.get("/runs/{run_id}")

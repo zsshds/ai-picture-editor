@@ -1,6 +1,14 @@
 import { api } from '@/api/client'
 
-export type User = { id: string; username: string }
+export type UserRole = 'admin' | 'member'
+
+export type User = {
+  id: string
+  username: string
+  role: UserRole
+  org_id: string | null
+  org_name: string | null
+}
 export type Credentials = { username: string; password: string }
 
 export const authApi = {

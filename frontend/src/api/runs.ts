@@ -23,6 +23,10 @@ export type GenerateInput = {
   count: number
   negative_prompt?: string
   reference_asset_ids?: string[]
+  /** 创作页选择的生图模型（组织管理员配置的列表内） */
+  model?: string
+  /** 风格预设，服务端拼接进提示词 */
+  style_id?: string
 }
 
 export const RATIO_LABELS: Record<Ratio, string> = {

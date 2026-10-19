@@ -10,7 +10,6 @@ from app.config import get_settings
 from app.db import SessionFactory
 from app.main import app
 from app.models import User
-from app.providers import get_image_provider
 from app.queue import close_queue
 from app.storage import ensure_bucket
 
@@ -29,10 +28,8 @@ def mock_provider():
     """测试一律走占位图实现，不受本机 IMAGE_PROVIDER 配置影响，也不产生调用费用。"""
     settings = get_settings()
     original, settings.image_provider = settings.image_provider, "mock"
-    get_image_provider.cache_clear()
     yield
     settings.image_provider = original
-    get_image_provider.cache_clear()
 
 
 @pytest.fixture(scope="session", autouse=True)

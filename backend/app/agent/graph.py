@@ -83,7 +83,10 @@ def _graph():
 
 
 async def run(goal: str, context: str) -> tuple[str, list[dict]]:
-    """规划并校验一轮指令，返回答复与尚未下发的计划。"""
+    """规划并校验一轮指令，返回答复与尚未下发的计划。
+
+    编排模型配置由调用方经 llm.bind_planner_config 绑定到当前上下文。
+    """
     state = await _graph().ainvoke({"goal": goal, "context": context, "plan": [], "reply": ""})
     return spoken(state["reply"], state["plan"]), state["plan"]
 

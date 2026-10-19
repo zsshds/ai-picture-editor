@@ -9,6 +9,7 @@ import CreatePage from '@/pages/CreatePage'
 import EditorPage from '@/pages/EditorPage'
 import LandingPage from '@/pages/LandingPage'
 import MarketingPage from '@/pages/MarketingPage'
+import SettingsPage from '@/pages/SettingsPage'
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
             <Route path="/batch" element={<BatchPage />} />
             <Route path="/batch/:runId" element={<BatchPage />} />
             <Route path="/candidates/:runId" element={<CandidatesPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
         </Route>
 

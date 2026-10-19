@@ -11,6 +11,7 @@ from app.providers.base import (
     GenerateRequest,
     ImageProvider,
     ProgressCallback,
+    ProviderConfig,
     ProviderError,
 )
 
@@ -37,15 +38,22 @@ class DashScopeImageProvider(ImageProvider):
 
     name = "dashscope"
 
-    def __init__(self) -> None:
+    def __init__(self, config: ProviderConfig | None = None) -> None:
         settings = get_settings()
-        if not settings.dashscope_api_key:
-            raise ProviderError("未配置 DASHSCOPE_API_KEY")
-        self._model = settings.text_to_image_model
-        self._edit_model = settings.image_edit_model
-        self._client = httpx.AsyncClient(
+        config = config or ProviderConfig(
+            name="dashscope",
+            api_key=settings.dashscope_api_key,
             base_url=settings.dashscope_base_url,
-            headers={"Authorization": f"Bearer {settings.dashscope_api_key}"},
+            generate_model=settings.text_to_image_model,
+            edit_model=settings.image_edit_model,
+        )
+        if not config.api_key:
+            raise ProviderError("未配置图像服务 API Key")
+        self._model = config.generate_model
+        self._edit_model = config.edit_model
+        self._client = httpx.AsyncClient(
+            base_url=config.base_url,
+            headers={"Authorization": f"Bearer {config.api_key}"},
             timeout=30.0,
         )
 
@@ -106,7 +114,7 @@ class DashScopeImageProvider(ImageProvider):
             parameters["seed"] = request.seed
 
         return {
-            "model": self._model,
+            "model": request.model or self._model,
             "input": {"messages": [{"role": "user", "content": content}]},
             "parameters": parameters,
         }

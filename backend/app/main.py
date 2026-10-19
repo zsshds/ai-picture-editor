@@ -8,7 +8,18 @@ from fastapi.staticfiles import StaticFiles
 from app import storage
 from app.config import get_settings
 from app.queue import close_queue
-from app.routers import assets, auth, batches, events, health, runs, sessions
+from app.routers import (
+    assets,
+    auth,
+    batches,
+    events,
+    health,
+    org,
+    runs,
+    sessions,
+    settings as settings_router,
+    styles,
+)
 
 settings = get_settings()
 
@@ -30,6 +41,9 @@ app = FastAPI(
 api = APIRouter(prefix="/api")
 api.include_router(health.router)
 api.include_router(auth.router)
+api.include_router(org.router)
+api.include_router(settings_router.router)
+api.include_router(styles.router)
 api.include_router(assets.router)
 api.include_router(runs.router)
 api.include_router(sessions.router)
