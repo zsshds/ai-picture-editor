@@ -213,7 +213,34 @@ async def test_missing_api_key_fails_the_turn(signed_in: httpx.AsyncClient, monk
 
     reset_planner_cache()
     assert turn["status"] == "failed"
-    assert "DASHSCOPE_API_KEY" in turn["error"]
+    assert "API Key" in turn["error"]
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout, RuntimeError])
+async def test_planner_failure_is_saved_without_server_error(
+    signed_in: httpx.AsyncClient, fake_planner, monkeypatch, failure
+):
+    fake = fake_planner(AIMessage(content=""))
+
+    async def fail(messages):
+        raise failure("planner failed")
+
+    monkeypatch.setattr(fake, "ainvoke", fail)
+    session_id = (await open_session(signed_in))["id"]
+
+    turn = await send(signed_in, session_id, "把背景换成海滩")
+
+    assert turn["status"] == "failed"
+    assert turn["error"]
+    assert turn["steps"] == []
+    turns = (await signed_in.get(f"/api/sessions/{session_id}/messages")).json()
+    assert turns[-1]["id"] == turn["id"]
+    assert turns[-1]["status"] == "failed"
+    assert (await signed_in.get(f"/api/sessions/{session_id}")).status_code == 200
+
+    fake_planner(AIMessage(content="可以继续修图。"))
+    retried = await send(signed_in, session_id, "重新查看图片")
+    assert retried["status"] == "succeeded"
 
 
 async def test_blank_message_is_rejected(signed_in: httpx.AsyncClient):

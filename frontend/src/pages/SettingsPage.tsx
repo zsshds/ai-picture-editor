@@ -4,7 +4,7 @@ import type { Member, UserRole } from '@/api/org'
 import type { Style } from '@/api/styles'
 import { errorMessage, useCurrentUser } from '@/hooks/useAuth'
 import { useOrg, useOrgMutations } from '@/hooks/useOrg'
-import { useOrgSettings, useUpdateSettings } from '@/hooks/useSettings'
+import { useOrgSettings, useRemoteModels, useUpdateSettings } from '@/hooks/useSettings'
 import { useStyles, useStyleMutations } from '@/hooks/useStyles'
 import { toast } from '@/stores/toasts'
 
@@ -304,12 +304,16 @@ function ModelSection() {
   const { settings, isLoading } = useOrgSettings()
   const update = useUpdateSettings()
   // 本地编辑态：null 表示还没动过，直接用服务端值
+  const [provider, setProvider] = useState<string | null>(null)
   const [baseUrl, setBaseUrl] = useState<string | null>(null)
   const [apiKey, setApiKey] = useState<string | null>(null)
   const [models, setModels] = useState<string[] | null>(null)
   const [defaultModel, setDefaultModel] = useState<string | null>(null)
   const [plannerModel, setPlannerModel] = useState<string | null>(null)
   const [modelInput, setModelInput] = useState('')
+  // 从远端拉到的模型列表；null 表示还没拉过/已收起
+  const [remoteModels, setRemoteModels] = useState<string[] | null>(null)
+  const remote = useRemoteModels()
 
   if (isLoading || !settings) {
     return (
@@ -324,6 +328,7 @@ function ModelSection() {
   const save = () => {
     update.mutate(
       {
+        image_provider: provider ?? settings.image_provider,
         image_api_base_url: baseUrl ?? settings.image_api_base_url,
         image_api_key: apiKey ?? settings.image_api_key,
         image_models: currentModels,
@@ -348,9 +353,37 @@ function ModelSection() {
     if ((defaultModel ?? settings.default_image_model) === id) setDefaultModel('')
   }
 
+  const fetchRemote = () => {
+    remote.mutate(
+      {
+        base_url: (baseUrl ?? settings.image_api_base_url).trim(),
+        api_key: (apiKey ?? settings.image_api_key).trim(),
+      },
+      {
+        onSuccess: (data) => {
+          setRemoteModels(data.models)
+          if (data.models.length === 0) toast('模型服务未返回任何模型', 'danger')
+        },
+        onError: (error) => toast(errorMessage(error), 'danger'),
+      },
+    )
+  }
+
   return (
     <Section title="模型设置" hint="组织内共享；API Key 明文保存，仅管理员可见。">
       <div className="space-y-4">
+        <Field label="图像服务协议" hint="决定调用方式：DashScope 原生或 OpenAI 兼容（DMXAPI、one-api 等）">
+          <select
+            value={provider ?? settings.image_provider}
+            onChange={(event) => setProvider(event.target.value)}
+            className={inputClass}
+          >
+            <option value="">跟随系统设置（.env 的 IMAGE_PROVIDER）</option>
+            <option value="dashscope">DashScope（阿里百炼）</option>
+            <option value="openai">OpenAI 兼容（/v1/images）</option>
+          </select>
+        </Field>
+
         <Field label="图像服务 Base URL" hint="留空使用系统默认（DashScope）">
           <input
             value={baseUrl ?? settings.image_api_base_url}
@@ -407,7 +440,60 @@ function ModelSection() {
             <button type="button" onClick={addModel} className={secondaryButtonClass}>
               添加
             </button>
+            <button
+              type="button"
+              onClick={fetchRemote}
+              disabled={remote.isPending}
+              className={secondaryButtonClass}
+            >
+              {remote.isPending ? '获取中…' : '获取模型'}
+            </button>
           </div>
+
+          {remoteModels !== null && (
+            <div className="border-line bg-paper mt-2 rounded-control border p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-faint text-xs">
+                  服务端可用模型，点 + 加入可选列表（文本模型也可用作编排模型参考）
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRemoteModels(null)}
+                  className={linkButtonClass}
+                >
+                  收起
+                </button>
+              </div>
+              {remoteModels.length === 0 ? (
+                <p className="text-faint text-sm">模型服务未返回任何模型。</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {remoteModels.map((id) => {
+                    const added = currentModels.includes(id)
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={added}
+                        onClick={() => {
+                          setModels([...currentModels, id])
+                          toast(`已添加 ${id}，记得保存设置`)
+                        }}
+                        title={added ? '已在可选列表' : `添加 ${id}`}
+                        className={`rounded-chip border px-2 py-1 font-mono text-xs transition-colors ${
+                          added
+                            ? 'border-brand text-brand-strong bg-brand-soft cursor-default'
+                            : 'border-line text-ink hover:bg-soft'
+                        }`}
+                      >
+                        {added ? `${id} ✓` : `+ ${id}`}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">

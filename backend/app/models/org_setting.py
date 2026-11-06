@@ -19,6 +19,8 @@ class OrgSetting(UUIDBase):
     org_id: Mapped[uuid.UUID] = mapped_column(
         PgUUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), unique=True
     )
+    # 图像服务协议：空 = 跟随全局 .env；可选 mock / dashscope / openai
+    image_provider: Mapped[str] = mapped_column(String(32), default="")
     # 图像服务接入点；空值时回退到全局配置（.env）
     image_api_base_url: Mapped[str] = mapped_column(String(512), default="")
     image_api_key: Mapped[str] = mapped_column(String(512), default="")

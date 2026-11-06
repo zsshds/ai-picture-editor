@@ -36,3 +36,11 @@ export function useOrgModels() {
     isLoading: query.isPending,
   }
 }
+
+/** 从图像服务拉取可用模型列表（管理员） */
+export function useRemoteModels() {
+  return useMutation({
+    mutationFn: (body?: { base_url?: string; api_key?: string }) =>
+      settingsApi.remoteModels(body),
+  })
+}

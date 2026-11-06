@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
+import { ACCEPTED_TYPES, type Asset } from '@/api/assets'
 import type { Style } from '@/api/styles'
 import { RATIO_LABELS, type GenerateInput, type Ratio } from '@/api/runs'
+import { checkFile, useUploadAsset } from '@/hooks/useAssets'
+import { errorMessage } from '@/hooks/useAuth'
 
 const RATIOS = Object.keys(RATIO_LABELS) as Ratio[]
 const COUNTS = [1, 2, 4, 6]
+const MAX_REFERENCES = 3
 
 export default function GenerateForm({
   onSubmit,
@@ -30,8 +34,44 @@ export default function GenerateForm({
   const [advanced, setAdvanced] = useState(false)
   const [styleId, setStyleId] = useState('')
   const [model, setModel] = useState(defaultModel)
+  const [references, setReferences] = useState<Asset[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [referenceError, setReferenceError] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const uploadLock = useRef(false)
+  const upload = useUploadAsset()
 
-  const canSubmit = prompt.trim().length > 0 && !pending
+  const canSubmit = prompt.trim().length > 0 && !pending && !uploading
+
+  const addReferences = async (files: File[]) => {
+    if (!files.length || pending || uploadLock.current) return
+    if (references.length + files.length > MAX_REFERENCES) {
+      setReferenceError(`最多添加 ${MAX_REFERENCES} 张参考图`)
+      return
+    }
+    for (const file of files) {
+      const problem = checkFile(file)
+      if (problem) {
+        setReferenceError(`${file.name}：${problem}`)
+        return
+      }
+    }
+
+    uploadLock.current = true
+    setUploading(true)
+    setReferenceError(null)
+    try {
+      for (const file of files) {
+        const asset = await upload.mutateAsync(file)
+        setReferences((current) => [...current, asset])
+      }
+    } catch (error) {
+      setReferenceError(errorMessage(error))
+    } finally {
+      uploadLock.current = false
+      setUploading(false)
+    }
+  }
 
   return (
     <form
@@ -45,6 +85,7 @@ export default function GenerateForm({
           negative_prompt: negative.trim() || undefined,
           model: model || undefined,
           style_id: styleId || undefined,
+          reference_asset_ids: references.length ? references.map((asset) => asset.id) : undefined,
         })
       }}
       className="border-line bg-paper shadow-panel rounded-panel border p-2"
@@ -59,10 +100,66 @@ export default function GenerateForm({
             event.currentTarget.form?.requestSubmit()
           }
         }}
-        placeholder="描述你想要的画面，例如：白色陶瓷马克杯放在浅木色桌面，晨光从左侧照入。回车生成，Shift+Enter 换行"
+        placeholder={references.length
+          ? '描述如何调整参考图，例如：保留主体和构图，细化边缘与纹理，提升清晰度'
+          : '描述你想要的画面，例如：白色陶瓷马克杯放在浅木色桌面，晨光从左侧照入。回车生成，Shift+Enter 换行'}
         aria-label="画面描述"
         className="text-ink placeholder:text-faint w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[15px] leading-relaxed outline-none"
       />
+
+      <div className="px-4 pt-1 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {references.map((asset, index) => (
+            <div key={asset.id} className="border-line relative rounded-lg border">
+              <img
+                src={asset.url}
+                alt={`参考图 ${index + 1}`}
+                className="size-16 rounded-lg object-cover"
+              />
+              <button
+                type="button"
+                aria-label={`移除参考图 ${index + 1}`}
+                disabled={pending || uploading}
+                onClick={() => {
+                  setReferences((current) => current.filter((item) => item.id !== asset.id))
+                  setReferenceError(null)
+                }}
+                className="bg-ink absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-xs text-white disabled:opacity-40"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            disabled={pending || uploading || references.length >= MAX_REFERENCES}
+            onClick={() => fileInput.current?.click()}
+            className="border-line text-muted hover:text-ink rounded-control border px-3 py-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {uploading ? '上传参考图中…' : '添加参考图'}
+          </button>
+          <span className="text-faint text-[11px]">
+            {references.length
+              ? `图生图 · ${references.length} / ${MAX_REFERENCES} 张参考图`
+              : '可选，添加后使用图生图 · 最多 3 张 · JPG / PNG / WebP · 单张不超过 20 MB'}
+          </span>
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          aria-label="参考图文件"
+          accept={ACCEPTED_TYPES.join(',')}
+          multiple
+          hidden
+          disabled={pending || uploading || references.length >= MAX_REFERENCES}
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? [])
+            event.target.value = ''
+            void addReferences(files)
+          }}
+        />
+        {referenceError && <p role="alert" className="text-danger mt-2 text-xs">{referenceError}</p>}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 px-2 pb-1">
         <Segmented

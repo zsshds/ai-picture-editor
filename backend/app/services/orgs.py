@@ -44,9 +44,10 @@ async def default_org(session: AsyncSession) -> Organization:
 
 
 async def create(session: AsyncSession, name: str, owner: User) -> Organization:
-    """管理员另立组织：自己成为新组织的管理员并迁入。"""
+    """管理员另立组织：自己成为新组织的管理员并迁入，原组织自动补位管理员。"""
     if not owner.is_admin:
         raise NotAllowed("只有管理员可以创建组织")
+    old_org_id = owner.org_id
     org = Organization(name=name)
     session.add(org)
     try:
@@ -58,6 +59,9 @@ async def create(session: AsyncSession, name: str, owner: User) -> Organization:
     owner.org_id = org.id
     owner.role = ROLE_ADMIN
     await session.commit()
+    if old_org_id is not None:
+        # 与 remove_member/add_member 一致：离开的组织不能没人管
+        await ensure_admin(session, old_org_id)
     return org
 
 

@@ -51,6 +51,10 @@ def get_image_provider() -> ImageProvider:
         from app.providers.dashscope import DashScopeImageProvider
 
         return DashScopeImageProvider(config)
+    if config.name == "openai":
+        from app.providers.openai import OpenAIImageProvider
+
+        return OpenAIImageProvider(config)
 
     raise ProviderError(f"未知的 IMAGE_PROVIDER：{config.name}")
 

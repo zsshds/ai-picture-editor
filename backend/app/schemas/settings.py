@@ -6,6 +6,7 @@ MAX_MODELS = 32
 
 
 class OrgSettingsIn(BaseModel):
+    image_provider: str = Field(default="", max_length=32)
     image_api_base_url: str = Field(default="", max_length=512)
     # 明文存储、明文回显，仅管理员可见（需求如此，不做哈希）
     image_api_key: str = Field(default="", max_length=512)
@@ -13,7 +14,7 @@ class OrgSettingsIn(BaseModel):
     default_image_model: str = Field(default="", max_length=128)
     planner_model: str = Field(default="", max_length=128)
 
-    @field_validator("image_api_base_url", "image_api_key", "default_image_model", "planner_model")
+    @field_validator("image_provider", "image_api_base_url", "image_api_key", "default_image_model", "planner_model")
     @classmethod
     def _strip(cls, value: str) -> str:
         return value.strip()
@@ -39,3 +40,19 @@ class OrgModelsOut(BaseModel):
     models: list[str] = []
     default_model: str = ""
     planner_model: str = ""
+
+
+class RemoteModelsIn(BaseModel):
+    """拉取远端模型列表时的临时覆盖值；缺省用组织已保存的配置。"""
+
+    base_url: str = Field(default="", max_length=512)
+    api_key: str = Field(default="", max_length=512)
+
+    @field_validator("base_url", "api_key")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+
+class RemoteModelsOut(BaseModel):
+    models: list[str] = []

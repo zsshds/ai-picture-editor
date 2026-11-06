@@ -40,22 +40,29 @@ def resolve_model(row: OrgSetting, requested: str | None) -> str:
 def provider_config(row: OrgSetting, model: str | None = None) -> ProviderConfig:
     """组织设置优先，留空的字段回退到全局 .env 配置。"""
     settings = get_settings()
+    name = row.image_provider or settings.image_provider
+    resolved = resolve_model(row, model)
     return ProviderConfig(
-        name=settings.image_provider,
+        name=name,
         api_key=row.image_api_key or settings.dashscope_api_key,
         base_url=row.image_api_base_url or settings.dashscope_base_url,
-        generate_model=resolve_model(row, model),
-        edit_model=settings.image_edit_model,
+        generate_model=resolved,
+        # OpenAI 兼容网关的编辑与生成共用同一个模型；DashScope 编辑有专用模型
+        edit_model=resolved if name == "openai" else settings.image_edit_model,
     )
 
 
 def planner_config(row: OrgSetting) -> tuple[str, str, str]:
     """编排模型组织内统一：返回 (model, api_key, base_url)，空值回退全局。"""
     settings = get_settings()
+    base_url = (row.image_api_base_url or settings.dashscope_base_url).rstrip("/")
+    if (row.image_provider or settings.image_provider) == "openai":
+        # OpenAI 兼容网关：规划模型直接走 /v1，不再拼 DashScope 兼容路径
+        base_url = f"{base_url}/v1"
     return (
         row.planner_model or settings.planner_model,
         row.image_api_key or settings.dashscope_api_key,
-        settings.dashscope_base_url,
+        base_url,
     )
 
 

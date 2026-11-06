@@ -1,8 +1,10 @@
 from contextvars import ContextVar
 from functools import lru_cache
 
+from langchain_core.runnables import RunnableLambda
 from langchain_core.utils.function_calling import convert_to_openai_function
 from langchain_openai import ChatOpenAI
+from openai import BadRequestError
 
 from app.config import get_settings
 from app.tools import SPECS, ToolSpec
@@ -55,23 +57,41 @@ def _effective() -> tuple[str, str, str]:
 
 
 @lru_cache(maxsize=32)
-def _bound(model_name: str, api_key: str, base_url: str):
-    """已绑定工具的规划模型。以 (model, api_key, base_url) 为缓存键，多组织互不串扰。"""
+def _bound(
+    model_name: str, api_key: str, base_url: str, use_responses_api: bool | None = None
+):
+    """按模型、凭据、接入点与协议缓存绑定，多组织互不串扰。"""
     if not api_key:
-        raise PlannerUnavailable("未配置 DASHSCOPE_API_KEY，对话指令不可用")
+        raise PlannerUnavailable("未配置 API Key，对话指令不可用")
 
+    # OpenAI 兼容网关的 base_url 已带 /v1；DashScope 原生域名补兼容模式路径
+    suffix = "" if base_url.rstrip("/").endswith("/v1") else _COMPATIBLE_PATH
     model = ChatOpenAI(
         model=model_name,
         api_key=api_key,
-        base_url=f"{base_url}{_COMPATIBLE_PATH}",
-        temperature=0,
+        base_url=f"{base_url}{suffix}",
+        temperature=None if use_responses_api else 0,
+        use_responses_api=use_responses_api,
+        store=False if use_responses_api else None,
     )
     return model.bind_tools([_schema_of(spec) for spec in SPECS])
 
 
 def planner():
-    """绑定全部已注册工具的规划模型。工具增减无需改动此处。"""
-    return _bound(*_effective())
+    """兼容原有 Chat Completions；仅在网关明确要求时切换 Responses 重试一次。"""
+    config = _effective()
+    model = _bound(*config)
+
+    async def invoke(messages):
+        try:
+            return await model.ainvoke(messages)
+        except BadRequestError as exc:
+            message = str(exc).lower()
+            if "/v1/responses" not in message or "tools" not in message:
+                raise
+            return await _bound(*config, use_responses_api=True).ainvoke(messages)
+
+    return RunnableLambda(invoke)
 
 
 def reset_planner_cache() -> None:
