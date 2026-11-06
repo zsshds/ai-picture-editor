@@ -9,6 +9,7 @@ import CreatePage from '@/pages/CreatePage'
 import EditorPage from '@/pages/EditorPage'
 import LandingPage from '@/pages/LandingPage'
 import MarketingPage from '@/pages/MarketingPage'
+import PipelinesPage from '@/pages/PipelinesPage'
 import SettingsPage from '@/pages/SettingsPage'
 
 export default function App() {
@@ -27,6 +28,8 @@ export default function App() {
             <Route path="/marketing/:sessionId" element={<MarketingPage />} />
             <Route path="/batch" element={<BatchPage />} />
             <Route path="/batch/:runId" element={<BatchPage />} />
+            <Route path="/pipelines" element={<PipelinesPage />} />
+            <Route path="/pipelines/:runId" element={<PipelinesPage />} />
             <Route path="/candidates/:runId" element={<CandidatesPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>

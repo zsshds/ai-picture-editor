@@ -42,6 +42,8 @@ async def execute(session: AsyncSession, run: ToolRun) -> dict:
     )
 
     images = await get_image_provider().generate(request, on_progress)
+    if run.params.get("pipeline_id") and len(images) != 1:
+        raise ProviderError("流水线单次必须返回 1 张图片，模型返回数量不符")
 
     await runs.report(session, run, 90, "保存候选图")
     created = [

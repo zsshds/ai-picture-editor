@@ -19,7 +19,9 @@ class MockImageProvider(ImageProvider):
         self, request: GenerateRequest, on_progress: ProgressCallback | None = None
     ) -> list[bytes]:
         images: list[bytes] = []
-        seed = int(hashlib.sha256(request.prompt.encode()).hexdigest()[:8], 16)
+        seed = request.seed
+        if seed is None:
+            seed = int(hashlib.sha256(request.prompt.encode()).hexdigest()[:8], 16)
 
         for index in range(request.count):
             await asyncio.sleep(_STEP_DELAY)

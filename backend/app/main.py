@@ -15,10 +15,13 @@ from app.routers import (
     events,
     health,
     org,
+    pipelines,
     runs,
     sessions,
-    settings as settings_router,
     styles,
+)
+from app.routers import (
+    settings as settings_router,
 )
 
 settings = get_settings()
@@ -48,6 +51,7 @@ api.include_router(assets.router)
 api.include_router(runs.router)
 api.include_router(sessions.router)
 api.include_router(batches.router)
+api.include_router(pipelines.router)
 app.include_router(api)
 
 # SSE 不挂在 /api 下，便于反向代理单独关闭缓冲
