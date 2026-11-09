@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -29,6 +30,9 @@ class Settings(BaseSettings):
     # HS256 要求密钥不短于 32 字节
     jwt_secret: str = "dev-only-secret-please-change-in-production"
     jwt_ttl_hours: int = 24
+
+    # 风格预设提示词的最大字符数
+    style_prompt_max_length: int = Field(default=20000, gt=0)
 
     # image provider: mock | dashscope
     image_provider: str = "mock"
